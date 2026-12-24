@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vishal Jangir M</title>
+<meta name="description" content="Vishal Jangir M, data analyst and AI developer in Bengaluru. Projects in data analytics, data engineering and AI/ML.">
+<meta property="og:title" content="Vishal Jangir M, data analyst and AI developer">
+<meta property="og:description" content="I turn messy data into answers.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vishaljangirm.github.io/">
+<meta property="og:image" content="https://vishaljangirm.github.io/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<header><button id="name" type="button"></button><nav id="menu" aria-label="Sections"></nav></header>
+<main id="stage"></main>
+<nav id="dots" aria-label="Progress"></nav>
+<div id="track" aria-hidden="true"></div>
+
+<dialog id="chess" aria-labelledby="ctitle">
+  <div class="game">
+    <div class="boardwrap"><div id="board" role="grid" aria-label="Chess board"></div><div id="promo" hidden></div></div>
+    <div class="side">
+      <div class="head"><h2 id="ctitle">Play the bot</h2><button type="button" id="cclose">Close</button></div>
+      <p id="status" role="status"></p>
+      <div id="levels" class="seg" role="group" aria-label="Bot level"><button type="button" data-l="easy">Easy</button><button type="button" data-l="medium">Medium</button><button type="button" data-l="hard">Hard</button></div>
+      <div class="taken"><span id="takenB"></span><span id="takenW"></span></div>
+      <ol id="moves" aria-label="Moves" tabindex="0"></ol>
+      <div class="tools"><button type="button" id="undo">Undo</button><button type="button" id="flip">Flip board</button><button type="button" id="resign">Resign</button></div>
+      <div class="tools"><button type="button" id="neww" class="main">New game as White</button><button type="button" id="newb">New game as Black</button></div>
+    </div>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
