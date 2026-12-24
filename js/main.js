@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import C from './content.js';
-import { buildWorld, FORMS } from './scene.js';
+import { buildWorld, FORMS, MOVES, moveOf } from './scene.js';
 import { egg, toast } from './eggs.js';
 import { openChess } from './chess-ui.js';
+import { marks } from './charts.js';
+import { openProject, openCharts, openSkills, openCertificates, openCertificate } from './reader.js';
 
 /* ───────── Page, written from content.js ───────── */
 const $ = id => document.getElementById(id);
@@ -12,26 +14,35 @@ const h = (tag, props, ...kids) => { const e = document.createElement(tag); for 
 const words = t => t.split(/(\s+)/).map((x, i) => { if (!x.trim()) return ' '; const w = h('span', { className: 'w' }, x); w.style.setProperty('--i', i / 2); return w; });
 // Headline whose last word can change
 const predict = (tag, props, text, guesses = [], loop = false) => { const m = text.match(/^(.*?)(\S+?)([.!?]?)$/s), now = h('span', { className: 'now' }, m[2]), e = h(tag, props, m[1], h('span', { className: 'slot' }, now, m[3])); e.setAttribute('aria-label', text); if (tag === 'p') e.setAttribute('role', 'text'); if (guesses.length) e.predict = { now, list: [m[2], ...guesses], loop }; return e; };
-const entry = x => h('div', { className: 'item' }, h('h3', {}, x.url ? h('a', { href: x.url }, x.title) : x.title), x.place || x.date ? h('p', { className: 'meta' }, [x.place, x.date].filter(Boolean).join(', ')) : null, x.note ? h('p', { className: 'meta' }, x.note) : null, x.marks ? h('dl', { className: 'marks' }, x.marks.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))) : null, x.points ? h('ul', {}, x.points.map(p => h('li', {}, words(p)))) : null);
+// A small certificate picture that opens the full one
+const proof = (id, label) => h('button', { type: 'button', 'aria-label': 'View certificate: ' + label, onclick: () => openCertificate(id) }, h('img', { src: `images/certificates/${id}.jpg`, alt: '' }), h('span', {}, label));
+// One degree or job. With a certificate, its picture stands beside the text.
+const entry = x => { const head = h('div', { className: 'who' }, h('h3', {}, x.title), x.place || x.date ? h('p', { className: 'meta' }, [x.place, x.date].filter(Boolean).join(', ')) : null, x.note ? h('p', { className: 'meta' }, x.note) : null), extra = [x.marks ? (() => { const d = h('div', { className: 'marks' }); marks(d, x.marks); return d; })() : null, x.text ? h('p', { className: 'what' }, x.text) : null];
+  return h('div', { className: 'item' + (x.certificate ? ' shown shots' : '') }, x.certificate ? proof(x.certificate, 'Certificate') : null, head, extra); };
 const shown0 = l => l && l.length;
-let menuOpen = false, leap = false, chosen = 0, shapeChanged = () => {};
+let menuOpen = false, chosen = 0, shapeChanged = () => {};
 // Projects: one picture per project, all the same size. Only the chosen one shows its details.
 // The details share one place, so nothing jumps when another project is chosen.
 const CHART = '<svg viewBox="0 0 160 100" aria-hidden="true"><rect width="160" height="100" fill="#0F3947"/>' + [[24, 34, '#6CB0C6'], [46, 48, '#6CB0C6'], [68, 40, '#6CB0C6'], [90, 60, '#6CB0C6'], [112, 74, '#F0A92B']].map(([x, t, c]) => `<rect x="${x}" y="${88 - t}" width="16" height="${t}" rx="2" fill="${c}"/>`).join('') + '</svg>';
 const thumb = p => { const b = h('span', { className: 'thumb' }, p.image ? h('img', { src: p.image, alt: '' }) : null); if (!p.image) b.innerHTML = CHART; return b; };
 const picks = h('div', { className: 'picks', role: 'group', 'aria-label': 'Choose a project' }, C.projects.map((p, i) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => choose(i) }, thumb(p), h('span', { className: 'pname' }, p.title))));
-const details = h('div', { className: 'details' }, C.projects.map(p => h('div', { className: 'detail' }, h('p', {}, p.text), p.points ? h('ul', {}, p.points.map(t => h('li', {}, t))) : null, h('p', { className: 'meta' }, (p.tags || []).join(', ')), p.demo || p.code ? h('div', { className: 'acts' }, p.demo ? h('a', { href: p.demo }, 'Live demo') : null, p.code ? h('a', { href: p.code }, 'Code') : null) : null)));
-const rest = shown0(C.moreProjects) ? h('div', { className: 'rest' }, h('h3', {}, 'Smaller projects'), h('div', {}, C.moreProjects.map(p => h('a', { href: p.url }, p.title)))) : null;
+const details = h('div', { className: 'details' }, C.projects.map(p => h('div', { className: 'detail' }, h('p', {}, p.text), h('p', { className: 'meta' }, (p.tags || []).join(', ')), p.demo || p.code || p.story ? h('div', { className: 'acts' }, p.story ? h('button', { type: 'button', className: 'textlink', onclick: () => openProject(C.projects.indexOf(p)) }, 'Read more') : null, p.demo ? h('a', { href: p.demo }, 'Live demo') : null, p.code ? h('a', { href: p.code }, 'Code') : null) : null)), shown0(C.moreProjects) ? null : null);
+const smaller = shown0(C.moreProjects) ? () => link('Four smaller studies, with charts', () => openCharts(0)) : () => null;
 function choose(i) { chosen = i; [...picks.children].forEach((x, n) => x.setAttribute('aria-pressed', String(n === i))); [...details.children].forEach((x, n) => x.classList.toggle('open', n === i)); shapeChanged(); }
-const shown = l => l && l.length, all = [
+const shown = l => l && l.length;
+/* Every page has the same order: section name, one sentence, short text, one proof, one link. */
+const link = (label, onclick) => h('p', { className: 'go' }, h('button', { type: 'button', className: 'textlink', onclick }, label));
+const page = (id, label, shape, title, ...rest) => ({ id, label, shape: () => typeof shape === 'function' ? shape() : shape, title, body: () => [h('p', { className: 'tag' }, label), predict('h2', {}, title.title, title.guesses || [], !!title.guesses), ...(title.text || []).map(t => h('p', {}, t)), ...rest.map(f => f()).flat().filter(Boolean)] });
+const S = C.sections, all = [
   { id: 'home', shape: () => 'float', body: () => [h('h1', {}, C.name), predict('p', { className: 'lead' }, C.tagline, C.guesses, true), h('p', {}, C.role), h('p', { className: 'hint' }, 'Scroll to explore')] },
-  { id: 'about', label: 'About', shape: () => 'set', body: () => [predict('h2', {}, C.about.title, C.about.guesses, true), ...C.about.text.map(t => h('p', {}, words(t)))] },
-  shown(C.education) && { id: 'education', label: 'Education', shape: () => 'stairs', body: () => [predict('h2', {}, 'Education'), ...C.education.map(entry)] },
-  shown(C.experience) && { id: 'experience', label: 'Experience', shape: () => 'pipeline', body: () => [predict('h2', {}, 'Experience'), ...C.experience.map(entry)] },
-  shown(C.skills) && { id: 'skills', label: 'Skills', shape: () => 'bars', body: () => [predict('h2', {}, 'Skills'), ...C.skills.map(s => h('div', { className: 'skill' }, h('h3', {}, s.group), h('p', {}, s.items.join(', '))))] },
-  shown(C.projects) && { id: 'projects', label: 'Projects', shape: () => C.projects[chosen].image ? (C.projects[chosen].animation === 'rag' ? 'rag' : 'laptop') : FORMS[C.projects[chosen].shape] ? C.projects[chosen].shape : 'network', body: () => [predict('h2', {}, 'Projects'), picks, details, rest].filter(Boolean) },
-  shown(C.certificates) && { id: 'certificates', label: 'Certificates', shape: () => 'award', body: () => [predict('h2', {}, 'Certificates'), ...C.certificates.map(entry), C.allCertificates ? h('p', { className: 'all' }, h('a', { href: C.allCertificates }, 'See all certificates')) : null].filter(Boolean) },
-  { id: 'contact', label: 'Contact', shape: () => 'king', body: () => [predict('h2', {}, C.contact.title, C.contact.guesses, true), h('p', {}, words(C.contact.text)), h('p', { style: 'margin-top:22px' }, h('a', { className: 'mail', href: 'mailto:' + C.email }, C.email)), h('div', { className: 'links' }, C.links.map(l => h('a', { href: l.url }, l.label)))] },
+  page('about', 'About', 'set', S.about),
+  shown(C.education) && page('education', 'Education', 'stairs', S.education, () => C.education.map(entry)),
+  shown(C.experience) && page('experience', 'Experience', 'pipeline', S.experience, () => C.experience.map(entry)),
+  shown(C.skills) && page('skills', 'Skills', 'bars', S.skills, () => C.skills.map(s => h('div', { className: 'skill' }, h('h3', {}, s.group), h('p', {}, s.items.join(', ')))), () => link('See where I used them', openSkills)),
+  shown(C.certificates) && page('certificates', 'Certificates', 'award', S.certificates, () => h('div', { className: 'shots' }, C.certificates.map(c => proof(c.id, c.title))), () => link(`See all ${C.allCertificates.length}`, openCertificates)),
+  shown(C.projects) && page('projects', 'Projects', () => C.projects[chosen].image ? (C.projects[chosen].animation === 'rag' ? 'rag' : 'laptop') : FORMS[C.projects[chosen].shape] ? C.projects[chosen].shape : 'network', S.projects, () => [picks, details], smaller),
+  S.research && page('research', 'Research', 'network', S.research, () => h('div', { className: 'shots' }, proof('research-paper', 'Certificate'))),
+  { id: 'contact', label: 'Contact', shape: () => 'mate', body: () => [h('p', { className: 'tag' }, 'Contact'), predict('h2', {}, C.contact.title, C.contact.guesses, true), h('p', {}, C.contact.text), h('p', { className: 'go' }, h('a', { className: 'mail', href: 'mailto:' + C.email }, C.email)), h('div', { className: 'links' }, C.links.map(l => h('a', { href: l.url }, l.label)))] },
 ].filter(Boolean);
 const N = all.length; $('name').textContent = C.name;
 all.forEach((s, i) => { s.el = h('section', { id: s.id, className: 'pre', 'aria-label': s.label || 'Home' }, s.body()); [...s.el.children].forEach((c, n) => c.style.setProperty('--n', n)); $('stage').append(s.el); s.title = s.el.querySelector('h1,h2'); s.text = s.title.textContent;
@@ -47,7 +58,7 @@ const cv = h('button', { type: 'button', className: 'cv', onclick: resume }, 'Re
 const opener = h('button', { type: 'button', className: 'opener', 'aria-controls': 'menu', 'aria-expanded': 'false', 'aria-label': 'Open menu', onclick: () => fold(!document.body.classList.contains('menu')) }, h('i'), h('i')); cv.after(opener);
 $('menu').append(h('div', { className: 'foot' }, C.links.map(l => h('a', { href: l.url }, l.label)), h('a', { href: 'mailto:' + C.email }, 'Email')));
 for (const e of ['wheel', 'touchmove']) $('menu').addEventListener(e, x => { const m = $('menu'); if (menuOpen && m.scrollHeight <= m.clientHeight) x.preventDefault(); }, { passive: false });
-function fold(open) { if (menuOpen && !open) leap = true; menuOpen = open; document.body.classList.toggle('menu', open); opener.setAttribute('aria-label', open ? 'Close menu' : 'Open menu'); opener.setAttribute('aria-expanded', String(open)); }
+function fold(open) { menuOpen = open; document.body.classList.toggle('menu', open); opener.setAttribute('aria-label', open ? 'Close menu' : 'Open menu'); opener.setAttribute('aria-expanded', String(open)); }
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu')) { fold(false); opener.focus(); } });
 const bar = h('i', { id: 'bar' }), dot = h('i', { id: 'dot' }); $('menu').append(bar); $('dots').append(dot);
 if (shown(C.projects)) choose(0);
@@ -69,7 +80,7 @@ const heads = x => [...x.el.querySelectorAll('h1,h2,.lead')].map(e => e.predict)
    Every scroll gesture moves to the next stop. A spring carries the scene there, so it always
    leaves gently and arrives gently, however roughly the wheel or finger moved. */
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), stepPx = () => innerHeight, raw = () => Math.min(N - 1, Math.max(0, scrollY / stepPx()));
-let s = 0, v = 0, base = 0, goal = 0, moved = -9e9, quiet = 0, touching = false, jump = null, active = -2;
+let s = 0, base = 0, goal = 0, moved = -9e9, quiet = 0, touching = false, jump = null, active = -2;
 addEventListener('scroll', () => { const now = performance.now(); if (now < quiet) return; moved = now; const d = raw() - base; if (Math.abs(d) > .07) goal = Math.min(N - 1, Math.max(0, base + Math.sign(d) * Math.max(1, Math.round(Math.abs(d))))); else goal = base; }, { passive: true });
 addEventListener('touchstart', () => touching = true, { passive: true }); for (const e of ['touchend', 'touchcancel']) addEventListener(e, () => { touching = false; moved = performance.now(); }, { passive: true });
 const face = down => $('stage').style.setProperty('--dir', down ? 1 : -1);
@@ -97,16 +108,30 @@ function start() {
     const top = header.offsetHeight, y = Math.round(Math.max(top + 96, Math.min(innerHeight * (innerHeight > 700 ? .48 : .44), innerHeight - e.offsetHeight - 22))); if (e.offsetTop !== y) e.style.top = y + 'px'; world.room(top, y - 14);
   };
   C.projects?.forEach(p => p.image && world.load(p.image)); shapeChanged = () => { const p = C.projects?.[chosen]; if (p?.image) world.screen(p.image); }; shapeChanged();
+  /* From one page to the next, u runs from 0 to 1 (and back when scrolling up):
+     the page turns into the board, a piece makes its move, the camera flies into that piece,
+     and comes out at the next page. Home to About is simply the pieces finding their squares. */
+  const TRIP = 2.9, SETTLE = 2.1; let page = first, tr = null;
+  const formOf = i => all[i].shape(), part = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a))), soft = x => x * x * (3 - 2 * x);
+  function travel(T, dt) {
+    const lo = T.start === T.lo ? T.from : formOf(T.lo), hi = T.start === T.hi ? T.from : formOf(T.hi), u = T.u, k = T.hi - 1;
+    if (k < 1 || k > MOVES) return world.frame(lo, hi, u, dt, clock, calm.matches);
+    const pre = 'game' + k, F = FORMS[pre], L = FORMS[lo]; F.bg = L.bg; F.light = L.light; F.ground = L.ground;
+    if (lo === 'set') { if (u < .1) return world.frame(lo, pre, u / .1, dt, clock, calm.matches); }
+    if (u < .3 && lo !== 'set') return world.frame(lo, pre, u / .3, dt, clock, calm.matches);
+    if (u < .7) return world.frame(pre, pre, 0, dt, clock, calm.matches, { mv: moveOf(k), move: Math.max(.0001, part(.3, .54, u)), dive: part(.47, .7, u) });
+    return world.frame(hi, hi, 0, dt, clock, calm.matches, { out: part(.7, 1, u) });
+  }
   function step(dt, now) {
-    room();    clock += dt; let a, b, t, act;
-    if (!jump) { const n = Math.round(s), sh = menuOpen ? 'orbit' : all[n].shape(); if ((leap && goal !== n) || (Math.abs(goal - s) > 1.3 && Math.abs(v) < 1.5)) jump = { a: showing, b: all[goal].shape(), i: n, j: goal, t: 0, v: 0 }; else if (sh !== showing && s === n && goal === n) jump = { a: showing, b: sh, i: n, j: n, t: 0, v: 0 }; if (!menuOpen) leap = false; }
-    if (jump) { const J = jump, w = J.b === 'orbit' && !menuOpen ? 9 : 4.4; J.v += (w * w * (1 - J.t) - 2 * w * J.v) * dt; J.t = calm.matches ? 1 : J.t + J.v * dt; a = J.a; b = J.b; t = J.t; act = J.i === J.j ? J.i : J.t < .05 ? J.i : J.t > .55 ? J.j : -1; if (J.t > .9985) { s = J.j; v = 0; showing = J.b; jump = null; a = b = showing; t = 0; act = Math.round(s); } }
-    else { const w = 3.9; v += (w * w * (goal - s) - 2 * w * v) * dt; s += v * dt; if (calm.matches || (Math.abs(goal - s) < .0012 && Math.abs(v) < .004)) { s = goal; v = 0; } s = Math.min(N - 1, Math.max(0, s)); const i = Math.min(N - 2, Math.floor(s)), r = Math.round(s); t = s - i; a = i === r && s === r ? showing : all[i].shape(); b = all[i + 1].shape(); if (s === i + 1) { a = b = showing; t = 0; } else if (s !== r) showing = all[r].shape(); const d = Math.abs(s - r); act = goal === r ? (d < .44 ? r : -1) : d < .04 ? r : -1; }
+    room(); clock += dt; let act, light; const want = menuOpen ? 'orbit' : formOf(page);
+    if (!tr && !jump) { if (goal !== page && !menuOpen) { const f = goal > page; tr = { lo: Math.min(page, goal), hi: Math.max(page, goal), start: page, from: showing, u: f ? 0 : 1, dir: f ? 1 : -1 }; } else if (want !== showing) jump = { a: showing, b: want, t: 0, v: 0 }; }
+    if (tr) { const T = tr, end = () => T.dir > 0 ? T.hi : T.lo; if (goal === (T.dir > 0 ? T.lo : T.hi)) T.dir *= -1; const hurry = goal !== end() || menuOpen ? 1.8 : 1; T.u += T.dir * dt / (T.hi === 1 ? SETTLE : TRIP) * hurry; if (calm.matches) T.u = T.dir > 0 ? 1 : 0; T.u = Math.min(1, Math.max(0, T.u)); light = travel(T, dt); s = T.lo + (T.hi - T.lo) * soft(T.u); act = T.u > .85 && T.dir > 0 ? T.hi : T.u < .16 && T.dir < 0 ? T.lo : -1; if (T.u === (T.dir > 0 ? 1 : 0)) { page = end(); s = page; showing = page === T.start ? T.from : formOf(page); tr = null; act = page; } }
+    else if (jump) { const J = jump, w = J.b === 'orbit' && !menuOpen ? 9 : 4.4; J.v += (w * w * (1 - J.t) - 2 * w * J.v) * dt; J.t = calm.matches ? 1 : J.t + J.v * dt; light = world.frame(J.a, J.b, J.t, dt, clock, calm.matches); act = page; if (J.t > .9985) { showing = J.b; jump = null; } }
+    else { s = page; act = page; light = world.frame(showing, showing, 0, dt, clock, calm.matches); }
     if (goal !== marked) { if (marked >= 0) face(goal > marked); mark(marked = goal); }
-    if (menuOpen) act = -1;
-    follow(jump ? jump.i + (jump.j - jump.i) * jump.t : s);
+    if (menuOpen) act = -1; follow(s);
     if (!touching && now - moved > 160) { if (Math.abs(raw() - goal) > .004) align(goal); base = goal; }
-    if (world.frame(a, b, t, dt, clock, calm.matches)) document.body.classList.add('light'); else document.body.classList.remove('light'); if (clock > .5) setActive(act);
+    document.body.classList.toggle('light', light); if (clock > .5) setActive(act);
   }
   function loop(now) { requestAnimationFrame(loop); const real = now - last; last = now; if (document.querySelector('dialog[open]') || document.hidden) return; const d = Math.min(.12, real / 1000), n = Math.max(1, Math.ceil(d / .02)); for (let k = 0; k < n; k++) step(d / n, now); world.render(); // same speed on slow machines
     if (++frames > 40) { slow = slow * .95 + Math.min(real, 100) * .05; if (slow > 23 && ratio > .85 && frames % 50 === 0) { ratio = Math.max(.85, ratio * .82); size(); slow = 16; } } }
@@ -123,6 +148,6 @@ function start() {
   $('name').onclick = () => { const t = performance.now(); taps = [...taps.filter(x => t - x < 3500), t]; clearTimeout(lone); if (taps.length >= 5) { taps = []; drop(); } else lone = setTimeout(() => { if (taps.length === 1) go(0); }, 500); };
   addEventListener('keydown', e => { if (e.key?.length !== 1 || document.querySelector('dialog[open]')) return; typed = (typed + e.key.toLowerCase()).slice(-7); if (typed === 'gravity') drop(); });
 
-  if (location.hostname === 'localhost') window.__t = { go, step: sec => { for (let i = 0; i < sec * 60; i++) step(1 / 60, performance.now()); world.render(); }, pin(i, k) { jump = null; s = goal = base = i; v = 0; if (k !== undefined) choose(k); showing = all[i].shape(); }, find, info: () => ({ s, goal, active, showing }) };
+  if (location.hostname === 'localhost') window.__t = { go, step: sec => { for (let i = 0; i < sec * 60; i++) step(1 / 60, performance.now()); world.render(); }, pin(i, k) { jump = tr = null; s = goal = base = page = i; if (k !== undefined) choose(k); showing = all[i].shape(); }, find, info: () => ({ page, u: tr && +tr.u.toFixed(2), goal, active, showing }) };
   if (!location.search.includes('hold')) requestAnimationFrame(loop);
 }

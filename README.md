@@ -8,7 +8,9 @@ My personal portfolio as a data analyst and AI developer, built as one continuou
 
 ## About the site
 
-64 tiles and a set of 3D pieces rearrange themselves for every section: a staircase for Education, a data pipeline for Experience, a 3D bar chart for Skills, and a laptop running my projects. There are a few hidden surprises too.
+It starts with chess pieces floating in zero gravity. They land on the board, and every page after that is a move: a piece lifts, the camera flies into it and comes out at the next section. Follow it to the end and you will have watched a real game.
+
+Each project has its own page, and four of my smaller studies are redrawn as interactive charts from the original data. There are a few hidden surprises too.
 
 ## Featured projects
 
@@ -30,7 +32,7 @@ python -m http.server 8000
 
 Then open http://localhost:8000
 
-All text, projects and links are in `js/content.js`.
+All text, projects and links are in `js/content.js`. The numbers behind the charts are in `js/data.js`.
 
 ## Contact
 
